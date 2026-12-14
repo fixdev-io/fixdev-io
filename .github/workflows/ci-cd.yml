@@ -47,12 +47,14 @@ jobs:
       # Выкатку делает инфра-репо: прод — Docker Swarm, стек `push_helper`, сервис
       # `push_helper_fixdev-blog` описан в push-helper-infra/docker-compose.push-helper.yml
       # и раскатывается его playbooks/deploy.yml (docker stack deploy --with-registry-auth).
-      # Отсюда только сигнал — как в freelance-bot и push-helper. Требует секрет
-      # DEPLOY_TOKEN: PAT с правом repo на fixdev-io/push-helper-infra.
+      # Отсюда только запуск его workflow через API — как в freelance-bot и push-helper.
+      # Требует секрет DEPLOY_WORKFLOW_TOKEN: fine-grained PAT только на
+      # fixdev-io/push-helper-infra с одним правом Actions: Read and write
+      # (пушить туда код он не может).
       - name: Trigger production deploy
-        uses: peter-evans/repository-dispatch@v4
-        with:
-          token: ${{ secrets.DEPLOY_TOKEN }}
-          repository: fixdev-io/push-helper-infra
-          event-type: deploy
-          client-payload: '{"environment": "production"}'
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_WORKFLOW_TOKEN }}
+        run: |
+          gh api --method POST -H "X-GitHub-Api-Version: 2026-03-10" \
+            repos/fixdev-io/push-helper-infra/actions/workflows/deploy.yml/dispatches \
+            -f ref=master -f "inputs[environment]=production" --jq .html_url
